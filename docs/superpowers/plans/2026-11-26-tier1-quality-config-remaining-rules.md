@@ -1,6 +1,6 @@
 # Tier 1 Quality Config: Remaining Rules Implementation Plan
 
-> **For agentic workers:** Execute the tasks in order. Steps use checkbox (`- [ ]`) syntax; tick each one when it's done. Rule rows are numbered **R1–R33** and decisions **D1–D6**, and tasks refer to them by number. If a step contradicts the code you find, stop and report the mismatch. Don't improvise.
+> **For agentic workers:** Rule rows are numbered **R1–R33** and decisions **D1–D6**. If a row contradicts the code you find, stop and report the mismatch. Don't improvise.
 
 **Goal:** Move every remaining hard-coded Tier 1 dimension deduction (Efficiency, Discoverability, Correctness) into `src/skillevaluator/config/quality-default.yaml`. With no custom file, scores and findings must stay the same, except for the `finding_id` changes D3 allows.
 
@@ -40,129 +40,55 @@ Follow the pattern set by #213, #336 and #611.
 ## Rule Inventory
 
 Columns:
-- **Code** is a `src/skillevaluator/validators/quality_score.py` line on `main`.
-- **Settings** lists the YAML keys besides `points`/`message`/`suggestion`.
-- **Source:** `branch` means the rule already exists on `origin/claude/quality-config-efficiency`; `new` means write it.
+- **Status:** `done` means the rule is already in `quality-default.yaml`. `planned` means move it as described. `refactor` means it needs a rework before it can move, set by the decision named in Comments.
+- **Settings** lists the YAML keys besides `points`/`message`/`suggestion`. "Appends" names the computed value added to the message as `"{message}: {value}"`.
+- **Sev** stays in code.
 
-### Efficiency (`efficiency:`): 7 rules, all from the branch
-
-| # | Rule id | Code | Pts / sev | Settings | Source | Notes |
-|---|---|---|---|---|---|---|
-| R1 | `line_repetition` | 886-894 | 10 / info | `min_unique_ratio: 0.7` (float) | branch | Needs `_validate_ratio` (on the branch). Counts frontmatter lines too; note it, don't fix it. |
-| R2 | `action_verbs` | 905-912 | 15 / warning | `terms` | branch | **Remove the `headings` key (option C).** |
-| R3 | `list_format` | 914-920 | 5 / info | `markers: ["- ", "1.", "* "]` | branch | **Remove the `headings` key (option C).** |
-| R4 | `corporate_language` | 922-930 | 5 / info | `terms` | branch | Scans the whole file, code blocks included. Note it. |
-| R5 | `vague_reference_filename` | 935-945 | 5 / info | `terms`, `min_chars: 4` | branch | `isdigit()` stays in code. The filename is appended. |
-| R6 | `nested_references` | 948-958 | 10 / warning | none | branch | Zero-setting rule (`PlainRule`). The filename is appended. |
-| R7 | `non_doc_reference` | 962-972 | 5 / info | `suffixes` | branch | Needs `_validate_suffixes` (on the branch). Matching is case-sensitive. |
-
-### Discoverability (`discoverability:`): 7 rules, all from the branch
-
-| # | Rule id | Code | Pts / sev | Settings | Source | Notes |
-|---|---|---|---|---|---|---|
-| R8 | `missing_trigger` | 744-751 | 10 / info | `terms` | branch | |
-| R9 | `vague_words` | 753-760 | 15 / warning | `terms` | branch | |
-| R10 | `first_or_second_person` | 762-769 | 15 / warning | `terms` | branch | |
-| R11 | `broad_description` | 772-780 | 5 / info | `over_chars: 100`, `terms`, `negative_terms` | branch | Three settings in one rule; the AND/NOT logic stays in code. |
-| R12 | `purpose_section` | 782-783 | 5 / info | `heading: "## Purpose"` | branch | D4. |
-| R13 | `name_too_short` | 785-791 | 10 / warning | `min_chars: 5` | branch | D3: the name is appended. Checks the folder name, not the frontmatter name. |
-| R14 | `name_convention` | 793-799 | 10 / warning | none | branch | D3. The regex stays in code. |
-
-### Correctness (`correctness:`): 19 rules, all new
-
-| # | Rule id | Code | Pts / sev | Settings | Source | Notes |
-|---|---|---|---|---|---|---|
-| R15 | `examples` | 515-518 | 5 / info | `markers: ["```", "Example:", "**Example:**"]`, `heading: "## Examples"` | new | D5. Two settings. |
-| R16 | `windows_paths` | 521-527 | 10 / warning | `dirs: [scripts, references, assets]` | new | Build the regex from `dirs` in code, escaping each entry. |
-| R17 | `readme_reference` | 537-544 | 5 / warning | none | new | `README.md` is what the rule is about, so it stays in code. |
-| R18 | `xml_frontmatter_field` | 562-584 | 15 / **error** | none | new | D3: the field name is appended. Keep the `break`: only the first field is reported. |
-| R19 | `name_format` | 588-594 | 15 / **error** | none | new | D3. The regex `^[a-z0-9-]+$` stays in code. |
-| R20 | `name_xml` | 605 | 15 / **error** | none | new | |
-| R21 | `description_xml` | 608 | 15 / **error** | none | new | |
-| R22 | `scripts_dir_missing` | 630-636 | 25 / **error** | none | new | D1: can never fire. |
-| R23 | `scripts_dir_empty` | 626-628 | 10 / warning | none | new | D1 and D2: can never fire, `suggestion: null`. The message already names the extensions; keep it as written. |
-| R24 | `scripts_table` | 637-643 | 10 / warning | `markers: ["## Available Scripts", "| Script |"]` | new | |
-| R25 | `run_script` | 644-650 | 10 / warning | `markers: ["run_script"]` | new | The exemption for Node-only skills stays in code. |
-| R26 | `lib_pyproject` | 656-662 | 10 / warning | none | new | `pyproject.toml` stays in code. |
-| R27 | `lib_api_docs` | 663-669 | 10 / warning | none | new | The detection regexes (`_has_api_documentation`) stay in code. |
-| R28 | `lib_module_missing` | 670-676 | 15 / warning | none | new | D1: can never fire. |
-| R29 | `lib_resource_docs` | 678-687 | 5 / info | `terms: [template, asset, design, style, css, html, resource]` | new | D2 and D3: `suggestion: null`, and the directory list is appended. |
-| R30 | `resource_docs` | 689-697 | 10 / warning | `terms` (same 7 words) | new | Give it its own copy of the list. Don't share it with R29. |
-| R31 | `guide_min_lines` | 699-707 | 15 / warning | `min_lines: 20` | new | D3: the line count is appended. Frontmatter and code-fence lines count; note it. |
-| R32 | `spec_author` | 987-998 | 5 / warning | none | new | D6. Message: `SKILL_SPEC recommended field missing: 'metadata.author'`. |
-| R33 | `spec_tags` | 987-998 | 5 / warning | none | new | D6. Message: `SKILL_SPEC recommended field missing: 'metadata.tags'`. |
-
----
-
-## Task 0: Set up
-
-- [ ] 0.1 `git fetch origin main claude/quality-config-efficiency`.
-- [ ] 0.2 Create the working branch from `origin/main`.
-- [ ] 0.3 Install dev dependencies: `python3 -m pip install -e '.[all,dev]'`, or `uv sync --all-extras`.
-- [ ] 0.4 Confirm the baseline is green: run `python3 -m pytest tests/test_quality_config.py tests/validators/test_quality_score.py tests/test_metrics_reference_docs.py -q` and `python3 -m ruff check src tests`. Record any failures that already exist before changing anything.
-
-## Task 1 (PR 1): Table refactor plus Efficiency, rows R1–R7
-
-- [ ] 1.1 `git cherry-pick d18d380`, which lets a rule have zero or more settings. Resolve the conflict in `_RULE_SECTIONS` using the dict form, and keep `main`'s `_validate_reserved_terms` for `correctness.reserved_name`.
-- [ ] 1.2 `git cherry-pick 6e3ed40 5445f3d`. Resolve the conflicts:
-  - **`quality_config.py`:** keep the branch's new validators (`_validate_ratio`, `_validate_headings`, `_validate_suffixes`, `_validate_terms`, `_validate_markers`).
-  - **`error_handling` entries:** may use either `main`'s or the branch's helper spelling, as long as behavior is identical.
-  - **`CHANGELOG.md` and the docs files:** take `main`'s version. You'll rewrite them in steps 1.5–1.6.
-- [ ] 1.3 Option C, for R2 and R3:
-  - Delete `headings` from `action_verbs` and `list_format` in the YAML, the `_RULE_SECTIONS` table and the TypedDicts.
-  - Restore the in-code heading tuple at the section extraction.
-  - Delete `_validate_headings` if it's now unused. R12 uses `_normalize_heading` directly, so check that first.
-  - Delete the tests that cover `headings`.
-- [ ] 1.4 Check the code against #611's review decisions:
-  - (a) The `token_budget` long text stays in `suggestion`, not `message`. Compare the YAML with `0f3d980`.
-  - (b) The description length limits are checked independently, never with `elif`.
-  - (c) The `reserved_name` validator is unchanged.
-- [ ] 1.5 Docs:
-  - Add an R1–R7 subsection under the `efficiency` section of `docs/tier1-reference.mdx`, following the existing `token_budget` text.
-  - Update the Efficiency row of `docs/metrics-reference.mdx:457` if the wording changed.
-  - Make sure `tests/test_metrics_reference_docs.py` reads the points from config.
-- [ ] 1.6 CHANGELOG entry, per Global Constraint 9. There are no `finding_id` changes for R1–R7, since the filename was already appended.
-- [ ] 1.7 Add a test that `load_quality_config()` with no file gives the same deductions as before for a fixture that triggers all seven rules. Also add a test that `points: 0` silences each one.
-- [ ] 1.8 Run the commands from step 0.4, then commit, push, and open a draft PR.
-
-## Task 2 (PR 2): Discoverability, rows R8–R14
-
-- [ ] 2.1 `git cherry-pick 28d25fa 4b9c342 357ea10` onto PR 1. Expect real conflicts in 8 files.
-- [ ] 2.2 In `quality_score.py`, keep `main`'s independent `description_too_short` / `description_too_long` checks. Bring in only the new R8–R14 call sites.
-- [ ] 2.3 Keep the branch's cross-field check (`min_chars` ≤ `max_chars`) only if it raises a clear `QualityConfigError` naming both locations. Otherwise drop it and note that.
-- [ ] 2.4 D3 for R13 and R14: confirm the folder name is appended as `"{message}: '{name}'"`, and list both `finding_id` changes in the CHANGELOG.
-- [ ] 2.5 D4 for R12: the deduction stays in Discoverability. Add a YAML comment that listing `## Purpose` in `expected_headers` as well deducts twice.
-- [ ] 2.6 Do the docs, CHANGELOG and test steps as in 1.5–1.7, then step 1.8.
-
-## Task 3 (PR 3): Correctness, rows R15–R33
-
-- [ ] 3.1 **Loader, for D2:** let a rule section accept `suggestion: null`.
-  - `_validate_text` stays strict for strings; null is allowed only for `suggestion`.
-  - The packaged file must still declare the key.
-  - Add tests that null loads, that a custom file can set a string, and that an empty string is still rejected.
-- [ ] 3.2 Add `correctness` table entries and TypedDicts for R15–R33, using the settings in the inventory.
-  - New validators: `dirs` for R16, a list of plain directory names with no slashes; and `min_lines` for R31, using `_validate_positive_int`.
-  - Reuse the existing validators for `terms`, `markers` and `heading`.
-- [ ] 3.3 Add the YAML blocks for R15–R33 to `quality-default.yaml`, with text copied exactly from the current code.
-  - Where D3 applies, remove the value from the message and add a comment saying the code appends it.
-  - Add the D1 comment to R22, R23 and R28.
-- [ ] 3.4 Convert the call sites one group per commit. Every site reads the config and skips the deduction when `points` is 0.
-  - (a) `_check_correctness`: R15–R17.
-  - (b) `_check_frontmatter_correctness`: R18–R21. These are error-level, so test that `points: 0` produces no HIGH finding.
-  - (c) `_check_type_specific`: R22–R31.
-  - (d) `_check_spec_fields`: R32 and R33. Split the loop into two config-driven checks.
-- [ ] 3.5 D5: `has_examples` follows the configured `markers` even when `points` is 0. Add a test for it.
-- [ ] 3.6 Fix the docs test that counts literal `deduct` amounts in `_check_type_specific` (around line 514 of `tests/test_metrics_reference_docs.py`) so it reads the config. Then add an assertion, like the one for Reliability, that `_check_correctness`, `_check_frontmatter_correctness`, `_check_type_specific` and `_check_spec_fields` no longer contain literal deduction amounts.
-- [ ] 3.7 Write the docs: a `correctness` subsection in `docs/tier1-reference.mdx` for each rule group, covering `suggestion: null`, the D1 note and the D3 appended values.
-- [ ] 3.8 CHANGELOG: note the digest change, and list the `finding_id` changes for R18, R19, R29 and R31.
-- [ ] 3.9 Write the regression test: a fixture for each skill type (script-based, lib-based, resource-based, guide-only, hybrid) scores the same before and after.
-- [ ] 3.10 Run step 1.8.
-
-## Task 4: Final check
-
-- [ ] 4.1 `grep -n "dim.deduct(\s*[0-9]" src/skillevaluator/validators/quality_score.py`, and likewise for `qs.correctness.deduct(` with a literal number, must return nothing.
-- [ ] 4.2 Every rule key in `quality-default.yaml` must have a matching subsection in `docs/tier1-reference.mdx`.
-- [ ] 4.3 Run the full suite: `python3 -m pytest -q` and `python3 -m ruff check src tests`.
+| Dim | Status | Key | Pts | Sev | Fires when | Settings | Comments |
+|---|---|---|---|---|---|---|---|
+| Reliability | done | `expected_headers[0]` | 5 | info | no `## Prerequisites` | alt: `## Requirements` | — |
+| Reliability | done | `expected_headers[1]` | 5 | info | no `## Limitations` | — | — |
+| Reliability | done | `expected_headers[2]` | 5 | info | no `## Troubleshooting` | alt: `## Common Issues`, `## FAQ` | — |
+| Reliability | done | `error_handling.mentioned` | 10 | info | no error terms in SKILL.md | `terms` (17 words) | — |
+| Reliability | done | `error_handling.scripts` | 5 | info | script lacks handling | `markers` (6); appends files | Lists only the first 3 files |
+| Reliability | done | `error_handling.lib` | 5 | info | lib lacks handling | `markers` (5); appends files | Lists only the first 3 files |
+| Efficiency | done | `token_budget` | 15 | warning | tokens > limit | `max_tokens: 5000`; appends estimate | Frontmatter counts toward tokens; message must stay short (reports cut at 160 chars) |
+| Discoverability | done | `description_too_short` | 20 | warning | description < min | `min_chars: 20`; appends length | A null description is counted as the 4-char text "None" |
+| Discoverability | done | `description_too_long` | 5 | info | description > max | `max_chars: 200`; appends length | — |
+| Correctness | done | `reserved_name` | 15 | **error** | name has a reserved word | `terms: [anthropic, claude]`; appends matches | The schema check keeps its own reserved list, so the two can disagree |
+| Efficiency | planned | `line_repetition` (R1) | 10 | info | unique non-empty lines < 70% | `min_unique_ratio: 0.7` | Counts frontmatter lines; needs `_validate_ratio` from the branch |
+| Efficiency | planned | `action_verbs` (R2) | 15 | warning | instruction section has no action verb | `terms` (10) | Branch adds a `headings` key that must be removed (option C) |
+| Efficiency | planned | `list_format` (R3) | 5 | info | instruction section has no list marker | `markers: ["- ", "1.", "* "]` | Remove `headings` (option C); `## Instructions for setup` or `### Instructions` empty the section and skip `## Usage` |
+| Efficiency | planned | `corporate_language` (R4) | 5 | info | buzzword anywhere in file | `terms` (5) | Scans code blocks too |
+| Efficiency | planned | `vague_reference_filename` (R5) | 5 | info | `references/*.md` stem is vague, numeric, or short | `terms` (6), `min_chars: 4`; appends filename | `isdigit()` stays in code; reports only the first match |
+| Efficiency | planned | `nested_references` (R6) | 10 | warning | a reference links to another .md | none; appends filename | Zero-setting rule; needs `PlainRule` from the branch |
+| Efficiency | planned | `non_doc_reference` (R7) | 5 | info | code/data file in `references/` | `suffixes` (7); appends filename | Suffix match is case-sensitive; **crashes if `references` is a file** (`iterdir`) |
+| Discoverability | planned | `missing_trigger` (R8) | 10 | info | description has no trigger word | `terms` (5) | — |
+| Discoverability | planned | `vague_words` (R9) | 15 | warning | description has vague words | `terms` (5) | — |
+| Discoverability | planned | `first_or_second_person` (R10) | 15 | warning | description uses I/you/we | `terms` (7) | — |
+| Discoverability | planned | `broad_description` (R11) | 5 | info | > 100 chars, generic term, no negative term | `over_chars: 100`, `terms`, `negative_terms` | AND/NOT logic stays in code |
+| Discoverability | refactor | `purpose_section` (R12) | 5 | info | no `## Purpose` | `heading` | D4: deducts twice if a user also adds `## Purpose` to `expected_headers` |
+| Discoverability | refactor | `name_too_short` (R13) | 10 | warning | folder name < 5 chars | `min_chars: 5`; appends name | D3: checks folder name, not frontmatter name; **the value is already at the end, so the `finding_id` doesn't change (D3 is wrong here)** |
+| Discoverability | refactor | `name_convention` (R14) | 10 | warning | folder name fails `^[a-z][a-z0-9_-]*$` | none; appends name | D3: same note as R13; regex disagrees with R19 and the schema (allows `_`) |
+| Correctness | refactor | `examples` (R15) | 5 | info | no example marker and no `## Examples` | `markers` (3), `heading` | D5: `has_examples` must follow the markers even when `points: 0` |
+| Correctness | planned | `windows_paths` (R16) | 10 | warning | `scripts\…`-style path | `dirs: [scripts, references, assets]` | Build the regex from `dirs` in code, escaping each entry |
+| Correctness | planned | `readme_reference` (R17) | 5 | warning | SKILL.md links an existing README.md | none | `README.md` stays in code |
+| Correctness | refactor | `xml_frontmatter_field` (R18) | 15 | **error** | XML tag in another frontmatter field | none; appends field | D3: field is mid-message, so `finding_id` changes; only the first field is reported |
+| Correctness | refactor | `name_format` (R19) | 15 | **error** | name fails `^[a-z0-9-]+$` | none; appends name | D3: `finding_id` changes; `my_skill--` passes here but fails the schema |
+| Correctness | planned | `name_xml` (R20) | 15 | **error** | XML tag in name | none | Error-level: test that `points: 0` gives no HIGH finding |
+| Correctness | planned | `description_xml` (R21) | 15 | **error** | XML tag in description | none | Error-level: same test as R20 |
+| Correctness | refactor | `scripts_dir_missing` (R22) | 25 | **error** | script skill has no scripts/tools dir | none | **D1: can never fire**; candidate for deletion instead of moving |
+| Correctness | refactor | `scripts_dir_empty` (R23) | 10 | warning | scripts dir has no executables | none | **D1: can never fire**; D2: no suggestion today |
+| Correctness | planned | `scripts_table` (R24) | 10 | warning | no scripts table | `markers` (2) | — |
+| Correctness | planned | `run_script` (R25) | 10 | warning | no `run_script` mention | `markers: ["run_script"]` | Node-only exemption stays in code |
+| Correctness | planned | `lib_pyproject` (R26) | 10 | warning | lib skill has no pyproject.toml | none | — |
+| Correctness | planned | `lib_api_docs` (R27) | 10 | warning | lib skill has no import/API docs | none | Detection regexes stay in code |
+| Correctness | refactor | `lib_module_missing` (R28) | 15 | warning | lib skill has no `__init__.py` module | none | **D1: can never fire**; candidate for deletion |
+| Correctness | refactor | `lib_resource_docs` (R29) | 5 | info | lib skill has resource dirs but no resource terms | `terms` (7); appends dirs | D2: no suggestion; D3: `finding_id` changes |
+| Correctness | planned | `resource_docs` (R30) | 10 | warning | resource skill has no resource terms | `terms` (7) | Keep its own copy of the term list, separate from R29 |
+| Correctness | refactor | `guide_min_lines` (R31) | 15 | warning | guide skill < 20 non-empty lines | `min_lines: 20`; appends count | D3: `finding_id` changes; frontmatter and fence lines count |
+| Correctness | refactor | `spec_author` (R32) | 5 | warning | no `metadata.author` | none | D6: split out of the shared loop |
+| Correctness | refactor | `spec_tags` (R33) | 5 | warning | no `metadata.tags` | none | D6: split out of the shared loop |
 
 ## Follow-up issues (file them; don't fix them in these PRs)
 
@@ -172,13 +98,3 @@ Columns:
 - **Out-of-date docs:** `docs/metrics-reference.mdx:464` says ".py or .sh", but `.mjs`, `.cjs` and `.js` also count.
 - **Instruction-section quirks:** `## Instructions for setup`, `### Instructions` or a trailing space empties the section, and `## Usage` is then never tried (`quality_score.py:896-904`).
 - **Digest:** a custom-config digest doesn't identify the packaged version underneath it.
-
-## Estimate
-
-| Task | Hours |
-|---|---|
-| 0 Setup | 0.5 |
-| 1 Refactor + Efficiency (R1–R7) | 5–6 |
-| 2 Discoverability (R8–R14) | 5–7 |
-| 3 Correctness (R15–R33) | 10–12 |
-| 4 Final check | 1 |
