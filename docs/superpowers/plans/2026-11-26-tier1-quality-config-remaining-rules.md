@@ -37,6 +37,70 @@ Follow the pattern set by #213, #336 and #611.
 | D5  | The examples markers also set the `has_examples` metric                                            | Set `has_examples` from the configured markers whatever `points` is.                                                         | R15                          |
 | D6  | Author and tags are emitted by one loop with generated text                                        | Split them into two rules, each with fixed message and suggestion text equal to today's generated strings.                   | R32, R33                     |
 
+### D1 options: rules that can never fire (R22, R23, R28)
+
+| Option                  | What it means                                                                                                          | Principle                                         | Trade-off                                                                                                             |
+|-------------------------|------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
+| **A. Delete them**      | Remove the three checks. Add a test that pins the skill-type detection guarantee that makes them unreachable.          | Dead-code removal / YAGNI                         | Scores can't change. Removes a follow-up issue, and R23 no longer needs D2.                                           |
+| B. Keep as an invariant | Replace each check with an `assert`, or a log line if the impossible state ever happens. Leave them out of the config. | Design by contract; keep the public surface small | Documents the assumption, but adds code that never runs                                                               |
+| C. Move as planned      | Add them to the YAML with a "can't fire" comment                                                                       | Uniformity: every deduction is configurable       | Adds three public keys that do nothing. Once custom files set them, removing them is a breaking change (Hyrum's law). |
+
+Recommend A.
+
+### D2 options: rules with no suggestion (R23, R29)
+
+| Option                            | What it means                                       | Principle                                           | Trade-off                                                                                     |
+|-----------------------------------|-----------------------------------------------------|-----------------------------------------------------|-----------------------------------------------------------------------------------------------|
+| A. Allow `suggestion: null`       | The loader accepts null for every rule              | Model reality; don't invent content                 | Every rule's schema gets a nullable field to serve one rule                                   |
+| **B. Write a suggestion for R29** | Add real suggestion text. R23 goes away under D1-A. | Uniform schema; make invalid states unrepresentable | R29's `finding_id` changes, but D3 already changes it, so the extra churn is close to nothing |
+| C. Nullable only where declared   | Only rules that opt in may use null                 | Least privilege                                     | More loader complexity than the problem is worth                                              |
+
+Recommend B. It removes the need for the `suggestion: null` loader change.
+
+### D3 options: computed values in the middle of a message (R18, R19, R29, R31)
+
+R13 and R14 already end with the value, so this decision doesn't affect them.
+
+| Option                          | What it means                                                                                | Principle                                 | Trade-off                                                                                                     |
+|---------------------------------|----------------------------------------------------------------------------------------------|-------------------------------------------|---------------------------------------------------------------------------------------------------------------|
+| **A. Append `: {value}`**       | Matches the #611 format                                                                      | Consistency with the existing contract    | Four `finding_id`s change once, and the CHANGELOG lists them                                                  |
+| B. Named placeholders           | e.g. `"XML tags in frontmatter field '{field}' …"`. The loader rejects unknown placeholders. | Backward compatibility; fail fast at load | `finding_id`s stay the same, but the config becomes a template language that needs validation, docs and tests |
+| C. Value in structured metadata | The message stays fixed text, and the value goes into finding metadata                       | Separate data from presentation           | Biggest change: reporters must render the metadata, and `finding_id` semantics change                         |
+
+Recommend A. Quality findings aren't in suppression baselines, so changing the ids costs little.
+
+### D4 options: `## Purpose` duplicates `expected_headers` (R12)
+
+| Option                           | What it means                                                                                          | Principle                                      | Trade-off                                                                |
+|----------------------------------|--------------------------------------------------------------------------------------------------------|------------------------------------------------|--------------------------------------------------------------------------|
+| A. Own rule with `heading`       | Keep the default                                                                                       | Single responsibility: one rule, one dimension | Two ways to require a heading                                            |
+| B. Generalize `expected_headers` | Add a `discoverability.expected_headers` list that uses the same parser                                | DRY: one mechanism                             | Changes the `expected_headers` parser, which this plan puts out of scope |
+| **C. A, plus a conflict check**  | The loader raises an error, or warns, if `## Purpose` also appears in Reliability's `expected_headers` | Fail fast on conflicting config                | One small validator instead of only a YAML comment                       |
+
+Recommend C.
+
+### D5 options: the examples markers also set `has_examples` (R15)
+
+| Option                                                                 | What it means                                  | Principle                                              | Trade-off                                                           |
+|------------------------------------------------------------------------|------------------------------------------------|--------------------------------------------------------|---------------------------------------------------------------------|
+| **A. The metric follows the configured markers, whatever `points` is** | The default                                    | Separate measurement from scoring; one source of truth | `has_examples` can mean different things in different orgs' configs |
+| B. The metric uses fixed markers in code                               | Only the deduction uses the configured markers | Metrics stay comparable across configs                 | Two marker lists that can drift apart                               |
+| C. `points: 0` turns off both                                          | Off means off                                  | Least surprise for the person writing the config       | The metric quietly disappears for anyone who silences the rule      |
+
+Recommend A, unless `has_examples` gets compared across repos or dashboards. In that case, choose B.
+
+### D6 options: author and tags come from one loop (R32, R33)
+
+| Option                      | What it means                                                                                                                                | Principle                              | Trade-off                                                                                                             |
+|-----------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
+| A. Two fixed rules          | The default: `spec_author` and `spec_tags`                                                                                                   | Explicit over clever                   | Adding a recommended field later needs code                                                                           |
+| **B. One data-driven rule** | `spec_fields.fields: [{name: author, suggestion: …}, {name: tags, suggestion: …}]` plus a shared message with `: 'metadata.{name}'` appended | Open/closed: add a field without code  | Keeps today's message and suggestion text exactly, so the `finding_id`s stay the same. One slightly larger validator. |
+| C. Points only              | Make only `points` configurable; the field list stays in code as a fact about SKILL_SPEC                                                     | Config for policy, code for spec facts | Doesn't follow Global Constraint 1 (move the detection data)                                                          |
+
+Recommend B.
+
+If you take every recommendation, the `refactor` rows shrink to R12, R15, R18, R19, R29, R31, R32 and R33. R22, R23 and R28 become deletions, and the plan no longer needs the `suggestion: null` loader change.
+
 ## Rule Inventory
 
 Columns:
