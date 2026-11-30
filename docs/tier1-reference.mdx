@@ -604,7 +604,31 @@ For `validate`, the default set is `schema`, `version`, `security`, `pii`, `lice
     | `message` | `Description very long (recommend 50-150 chars)` | Start of the finding message |
     | `suggestion` | `Keep descriptions concise for progressive disclosure` | Fix suggestion attached to the finding |
 
-    The length is counted in characters after leading and trailing whitespace is removed. A skill without a `description` key, or with an empty one (`description: ""`), is not reported by these rules. A `description:` key left without a value is not empty: YAML reads it as null, which is counted as the 4-character text `None` and reported as too short. Each finding appends the length and the limit to `message`, as in `Description too short (recommend 50-150 chars): 12 chars, minimum 20` and `Description very long (recommend 50-150 chars): 251 chars, maximum 200`. The two rules are checked independently, so a minimum set above the maximum makes both fire on a description between them. The other Discoverability rules are not configurable yet.
+    The length is counted in characters after leading and trailing whitespace is removed. A skill without a `description` key, or with an empty one (`description: ""`), is not reported by these rules. A `description:` key left without a value is not empty: YAML reads it as null, which is counted as the 4-character text `None` and reported as too short. Each finding appends the length and the limit to `message`, as in `Description too short (recommend 50-150 chars): 12 chars, minimum 20` and `Description very long (recommend 50-150 chars): 251 chars, maximum 200`. The two rules are checked independently, so a minimum set above the maximum makes both fire on a description between them.
+
+    **Description wording.** Discoverability also deducts points when the description names no trigger word (`missing_trigger`, 10 points, info) and when it contains a vague word (`vague_words`, 15 points, warning). Both sit in the `discoverability` section. An omitted key keeps its packaged value and `points: 0` turns a rule off. This file replaces the vague words and changes nothing else:
+
+    ```yaml title="quality.yaml"
+    discoverability:
+      vague_words:
+        terms: [something, things, stuff, various, general, misc]
+    ```
+
+    | `missing_trigger` field | Packaged value | Meaning |
+    | --- | --- | --- |
+    | `terms` | `use`, `when`, `for`, `helps`, `allows` | Non-empty list of words or phrases. The rule deducts when the description contains none of them |
+    | `points` | `10` | Non-negative number deducted from Discoverability. `0` turns the rule off |
+    | `message` | `Description doesn't mention WHEN to use this skill` | Finding message |
+    | `suggestion` | `Add trigger context: 'Use for...', 'When you need to...'` | Fix suggestion attached to the finding |
+
+    | `vague_words` field | Packaged value | Meaning |
+    | --- | --- | --- |
+    | `terms` | `something`, `things`, `stuff`, `various`, `general` | Non-empty list of words or phrases. The rule deducts when the description contains one of them |
+    | `points` | `15` | Non-negative number deducted from Discoverability. `0` turns the rule off |
+    | `message` | `Description contains vague words` | Finding message |
+    | `suggestion` | `Be specific about what this skill does` | Fix suggestion attached to the finding |
+
+    Matching is by whole word or phrase and ignores case, so `stuff` does not match `stuffing`. A `terms` list you set replaces the packaged list, so copy the words you want to keep. Neither rule is checked when the description is missing or empty. First or second person, a broad description, a missing `## Purpose` section and the two skill-name rules are not configurable yet.
 
     **Reserved words in the name.** Correctness deducts points when the frontmatter `name` contains a reserved word, set in the `correctness` section under `reserved_name`. An omitted key keeps its packaged value. A `terms` list you set replaces the packaged list, so copy `anthropic` and `claude` if you want to keep them:
 

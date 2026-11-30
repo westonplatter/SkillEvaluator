@@ -4,6 +4,15 @@ All notable changes to SkillEvaluator are documented in this file.
 
 ## Unreleased
 
+### Added
+
+- Add `discoverability.missing_trigger` and `discoverability.vague_words` to the
+  `--quality-config` file. Each sets `points`, `message`, `suggestion` and
+  `terms`, and `points: 0` turns it off. Scores, deductions, severities and
+  `finding_id`s do not change, because the packaged messages and suggestions
+  are the same. The packaged `quality_config` digest changes once. A custom
+  file keeps its digest.
+
 ## 1.0.1 - 2026-11-17
 
 ### Documentation
