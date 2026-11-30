@@ -613,6 +613,54 @@ def test_packaged_description_too_long_matches_former_hard_coded_values() -> Non
     assert type(rule["points"]) is int
 
 
+PACKAGED_MISSING_TRIGGER = {
+    "points": 10,
+    "message": "Description doesn't mention WHEN to use this skill",
+    "suggestion": "Add trigger context: 'Use for...', 'When you need to...'",
+    "terms": ["use", "when", "for", "helps", "allows"],
+}
+
+
+def test_packaged_missing_trigger_matches_former_hard_coded_values() -> None:
+    rule = load_quality_config()["discoverability"]["missing_trigger"]
+
+    assert rule == PACKAGED_MISSING_TRIGGER
+    assert type(rule["points"]) is int
+
+
+PACKAGED_VAGUE_WORDS = {
+    "points": 15,
+    "message": "Description contains vague words",
+    "suggestion": "Be specific about what this skill does",
+    "terms": ["something", "things", "stuff", "various", "general"],
+}
+
+
+def test_packaged_vague_words_matches_former_hard_coded_values() -> None:
+    rule = load_quality_config()["discoverability"]["vague_words"]
+
+    assert rule == PACKAGED_VAGUE_WORDS
+    assert type(rule["points"]) is int
+
+
+def test_custom_file_with_only_vague_terms_keeps_every_other_packaged_value(tmp_path: Path) -> None:
+    config_path = tmp_path / "quality.yaml"
+    config_path.write_text("discoverability:\n  vague_words:\n    terms: [misc]\n", encoding="utf-8")
+    packaged = load_quality_config()
+
+    config = load_quality_config(config_path)
+
+    assert config["discoverability"] == {
+        "description_too_short": PACKAGED_DESCRIPTION_TOO_SHORT,
+        "description_too_long": PACKAGED_DESCRIPTION_TOO_LONG,
+        "missing_trigger": PACKAGED_MISSING_TRIGGER,
+        "vague_words": {**PACKAGED_VAGUE_WORDS, "terms": ["misc"]},
+    }
+    assert {key: value for key, value in config.items() if key != "discoverability"} == {
+        key: value for key, value in packaged.items() if key != "discoverability"
+    }
+
+
 def test_custom_file_with_only_a_description_maximum_keeps_every_other_packaged_value(tmp_path: Path) -> None:
     config_path = tmp_path / "quality.yaml"
     config_path.write_text("discoverability:\n  description_too_long:\n    max_chars: 300\n", encoding="utf-8")
@@ -623,6 +671,8 @@ def test_custom_file_with_only_a_description_maximum_keeps_every_other_packaged_
     assert config["discoverability"] == {
         "description_too_short": PACKAGED_DESCRIPTION_TOO_SHORT,
         "description_too_long": {**PACKAGED_DESCRIPTION_TOO_LONG, "max_chars": 300},
+        "missing_trigger": PACKAGED_MISSING_TRIGGER,
+        "vague_words": PACKAGED_VAGUE_WORDS,
     }
     assert {key: value for key, value in config.items() if key != "discoverability"} == {
         key: value for key, value in packaged.items() if key != "discoverability"
@@ -639,6 +689,8 @@ def test_custom_file_with_only_a_description_minimum_keeps_every_other_packaged_
     assert config["discoverability"] == {
         "description_too_short": {**PACKAGED_DESCRIPTION_TOO_SHORT, "min_chars": 40},
         "description_too_long": PACKAGED_DESCRIPTION_TOO_LONG,
+        "missing_trigger": PACKAGED_MISSING_TRIGGER,
+        "vague_words": PACKAGED_VAGUE_WORDS,
     }
     assert {key: value for key, value in config.items() if key != "discoverability"} == {
         key: value for key, value in packaged.items() if key != "discoverability"
@@ -649,7 +701,7 @@ def test_custom_file_with_only_a_description_minimum_keeps_every_other_packaged_
     ("body", "match"),
     [
         ("discoverability: []\n", r"discoverability must be a mapping"),
-        ("discoverability:\n  vague_words: {}\n", r"unknown key\(s\) in discoverability: vague_words"),
+        ("discoverability:\n  vague_word: {}\n", r"unknown key\(s\) in discoverability: vague_word"),
         ("discoverability:\n  description_too_long: 200\n", r"discoverability\.description_too_long must be a mapping"),
         (
             "discoverability:\n  description_too_long:\n    max_char: 300\n",
@@ -678,6 +730,42 @@ def test_custom_file_with_only_a_description_minimum_keeps_every_other_packaged_
             r"\.min_chars must be a positive integer no greater than 1000000000",
         ),
         ("discoverability:\n  description_too_short:\n    points: -5\n", r"\.points must be a non-negative"),
+        (
+            "discoverability:\n  missing_trigger:\n    terms: use\n",
+            r"discoverability\.missing_trigger\.terms must be a non-empty list",
+        ),
+        (
+            "discoverability:\n  missing_trigger:\n    terms: []\n",
+            r"discoverability\.missing_trigger\.terms must be a non-empty list",
+        ),
+        ("discoverability:\n  missing_trigger:\n    terms: ['']\n", r"discoverability\.missing_trigger\.terms"),
+        ("discoverability:\n  missing_trigger:\n    terms: [Use, use]\n", r"discoverability\.missing_trigger\.terms"),
+        (
+            "discoverability:\n  missing_trigger:\n    term: [use]\n",
+            r"unknown key\(s\) in discoverability\.missing_trigger: term ",
+        ),
+        (
+            "discoverability:\n  missing_trigger:\n    points: -5\n",
+            r"discoverability\.missing_trigger\.points must be a non-negative",
+        ),
+        (
+            "discoverability:\n  vague_words:\n    terms: use\n",
+            r"discoverability\.vague_words\.terms must be a non-empty list",
+        ),
+        (
+            "discoverability:\n  vague_words:\n    terms: []\n",
+            r"discoverability\.vague_words\.terms must be a non-empty list",
+        ),
+        ("discoverability:\n  vague_words:\n    terms: ['']\n", r"discoverability\.vague_words\.terms"),
+        ("discoverability:\n  vague_words:\n    terms: [Use, use]\n", r"discoverability\.vague_words\.terms"),
+        (
+            "discoverability:\n  vague_words:\n    term: [use]\n",
+            r"unknown key\(s\) in discoverability\.vague_words: term ",
+        ),
+        (
+            "discoverability:\n  vague_words:\n    points: -5\n",
+            r"discoverability\.vague_words\.points must be a non-negative",
+        ),
     ],
 )
 def test_quality_config_rejects_invalid_discoverability(tmp_path: Path, body: str, match: str) -> None:

@@ -94,11 +94,31 @@ class DescriptionTooLongRule(TypedDict):
     max_chars: int
 
 
+class MissingTriggerRule(TypedDict):
+    """Deduction when the frontmatter description contains none of the terms."""
+
+    points: int | float
+    message: str
+    suggestion: str
+    terms: list[str]
+
+
+class VagueWordsRule(TypedDict):
+    """Deduction when the frontmatter description contains one of the terms."""
+
+    points: int | float
+    message: str
+    suggestion: str
+    terms: list[str]
+
+
 class DiscoverabilityConfig(TypedDict):
     """Discoverability rules; a rule with points 0 is skipped."""
 
     description_too_short: DescriptionTooShortRule
     description_too_long: DescriptionTooLongRule
+    missing_trigger: MissingTriggerRule
+    vague_words: VagueWordsRule
 
 
 class ReservedNameRule(TypedDict):
@@ -238,6 +258,8 @@ _RULE_SECTIONS: dict[str, dict[str, _RuleSetting]] = {
     "discoverability": {
         "description_too_short": ("min_chars", _validate_positive_int),
         "description_too_long": ("max_chars", _validate_positive_int),
+        "missing_trigger": ("terms", partial(_validate_entries, ignore_case=True)),
+        "vague_words": ("terms", partial(_validate_entries, ignore_case=True)),
     },
     "correctness": {
         "reserved_name": ("terms", _validate_reserved_terms),

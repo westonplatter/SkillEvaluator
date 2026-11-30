@@ -74,6 +74,20 @@ discoverability:
     message: "Description very long (recommend 50-150 chars)"
     suggestion: "Keep descriptions concise for progressive disclosure"
     max_chars: 200
+  # The frontmatter description contains none of the terms (whole word or phrase, any case).
+  # Not checked when the description is missing or empty.
+  missing_trigger:
+    points: 10
+    message: "Description doesn't mention WHEN to use this skill"
+    suggestion: "Add trigger context: 'Use for...', 'When you need to...'"
+    terms: [use, when, for, helps, allows]
+  # The frontmatter description contains one of the terms (whole word or phrase, any case).
+  # Not checked when the description is missing or empty.
+  vague_words:
+    points: 15
+    message: "Description contains vague words"
+    suggestion: "Be specific about what this skill does"
+    terms: [something, things, stuff, various, general]
 
 # Correctness rules. They overlay the same way as the sections above.
 correctness:

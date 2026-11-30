@@ -741,23 +741,13 @@ class QualityScoreValidator(ValidatorBase):
                     too_long["suggestion"],
                 )
 
-            trigger_words = ["use", "when", "for", "helps", "allows"]
-            if not _contains_any_term(desc, trigger_words):
-                dim.deduct(
-                    10,
-                    "info",
-                    "Description doesn't mention WHEN to use this skill",
-                    "Add trigger context: 'Use for...', 'When you need to...'",
-                )
+            missing_trigger = self.quality_config["discoverability"]["missing_trigger"]
+            if missing_trigger["points"] and not _contains_any_term(desc, missing_trigger["terms"]):
+                dim.deduct(missing_trigger["points"], "info", missing_trigger["message"], missing_trigger["suggestion"])
 
-            vague_words = ["something", "things", "stuff", "various", "general"]
-            if _contains_any_term(desc, vague_words):
-                dim.deduct(
-                    15,
-                    "warning",
-                    "Description contains vague words",
-                    "Be specific about what this skill does",
-                )
+            vague_words = self.quality_config["discoverability"]["vague_words"]
+            if vague_words["points"] and _contains_any_term(desc, vague_words["terms"]):
+                dim.deduct(vague_words["points"], "warning", vague_words["message"], vague_words["suggestion"])
 
             person_phrases = ["i can", "i will", "you can", "you should", "your", "my", "we can"]
             if _contains_any_term(desc, person_phrases):

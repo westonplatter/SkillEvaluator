@@ -1802,6 +1802,149 @@ def _long_description_issues(result) -> list[dict]:
     return [issue for issue in issues if "chars, maximum" in issue["message"]]
 
 
+def _discoverability_issues(result, message_part: str) -> list[dict]:
+    issues = result.metadata["quality_scores"]["dimensions"]["discoverability"]["issues"]
+    return [issue for issue in issues if message_part in issue["message"]]
+
+
+def _discoverability_score(result) -> float:
+    return result.metadata["quality_scores"]["dimensions"]["discoverability"]["score"]
+
+
+def _other_discoverability_messages(result, message_part: str) -> list[str]:
+    issues = result.metadata["quality_scores"]["dimensions"]["discoverability"]["issues"]
+    return [issue["message"] for issue in issues if message_part not in issue["message"]]
+
+
+_TRIGGER = "WHEN to use this skill"
+_VAGUE = "contains vague words"
+
+
+class TestDiscoverabilityMissingTriggerConfig:
+    def test_packaged_rule_fires_without_a_trigger_word(self, tmp_path: Path):
+        result = _validate_with(_write_described_skill(tmp_path, "Parses application logs quickly"), tmp_path)
+
+        (issue,) = _discoverability_issues(result, _TRIGGER)
+        assert issue["message"] == "Description doesn't mention WHEN to use this skill"
+        assert issue["suggestion"] == "Add trigger context: 'Use for...', 'When you need to...'"
+        assert issue["deduction"] == 10
+        assert issue["severity"] == "info"
+
+    def test_packaged_rule_is_quiet_with_a_trigger_word(self, tmp_path: Path):
+        result = _validate_with(_write_described_skill(tmp_path, "Use for parsing application logs"), tmp_path)
+
+        assert _discoverability_issues(result, _TRIGGER) == []
+
+    def test_custom_terms_replace_the_packaged_list(self, tmp_path: Path):
+        config = "discoverability:\n  missing_trigger:\n    terms: [scan]\n"
+
+        replaced = _validate_with(_write_described_skill(tmp_path / "a", "Use for parsing logs"), tmp_path, config)
+        matched = _validate_with(_write_described_skill(tmp_path / "b", "Scan application logs"), tmp_path, config)
+
+        assert len(_discoverability_issues(replaced, _TRIGGER)) == 1
+        assert _discoverability_issues(matched, _TRIGGER) == []
+
+    def test_matching_ignores_case_and_does_not_match_inside_a_word(self, tmp_path: Path):
+        upper = _validate_with(_write_described_skill(tmp_path / "a", "USE the parser on logs"), tmp_path)
+        inside = _validate_with(_write_described_skill(tmp_path / "b", "Parses forests of logs"), tmp_path)
+
+        assert _discoverability_issues(upper, _TRIGGER) == []
+        assert len(_discoverability_issues(inside, _TRIGGER)) == 1
+
+    def test_custom_points_message_and_suggestion_are_used(self, tmp_path: Path):
+        config = (
+            "discoverability:\n  missing_trigger:\n    points: 4\n    message: No trigger\n    suggestion: Say when\n"
+        )
+
+        result = _validate_with(_write_described_skill(tmp_path, "Parses application logs quickly"), tmp_path, config)
+
+        (issue,) = _discoverability_issues(result, "No trigger")
+        assert issue["message"] == "No trigger"
+        assert issue["suggestion"] == "Say when"
+        assert issue["deduction"] == 4
+        assert issue["severity"] == "info"
+
+    def test_zero_points_turns_the_rule_off_without_changing_other_rules(self, tmp_path: Path):
+        skill_dir = _write_described_skill(tmp_path, "Parses application logs quickly")
+        default = _validate_with(skill_dir, tmp_path)
+
+        disabled = _validate_with(skill_dir, tmp_path, "discoverability:\n  missing_trigger:\n    points: 0\n")
+
+        assert _discoverability_issues(disabled, _TRIGGER) == []
+        assert _other_discoverability_messages(disabled, _TRIGGER) == _other_discoverability_messages(default, _TRIGGER)
+        assert _discoverability_score(disabled) == _discoverability_score(default) + 10
+
+    def test_rule_is_not_checked_without_a_description(self, tmp_path: Path):
+        skill_dir = tmp_path / "bare"
+        skill_dir.mkdir()
+        (skill_dir / "SKILL.md").write_text("---\nname: bare\n---\n\n# Bare\n", encoding="utf-8")
+
+        result = _validate_with(skill_dir, tmp_path)
+
+        assert _discoverability_issues(result, _TRIGGER) == []
+
+
+class TestDiscoverabilityVagueWordsConfig:
+    def test_packaged_rule_fires_on_a_vague_word(self, tmp_path: Path):
+        result = _validate_with(_write_described_skill(tmp_path, "Use for various log things"), tmp_path)
+
+        (issue,) = _discoverability_issues(result, _VAGUE)
+        assert issue["message"] == "Description contains vague words"
+        assert issue["suggestion"] == "Be specific about what this skill does"
+        assert issue["deduction"] == 15
+        assert issue["severity"] == "warning"
+
+    def test_custom_terms_replace_the_packaged_list(self, tmp_path: Path):
+        config = "discoverability:\n  vague_words:\n    terms: [scan]\n"
+
+        replaced = _validate_with(_write_described_skill(tmp_path / "a", "Use for stuff and things"), tmp_path, config)
+        matched = _validate_with(
+            _write_described_skill(tmp_path / "b", "Use to scan application logs"), tmp_path, config
+        )
+
+        assert _discoverability_issues(replaced, _VAGUE) == []
+        assert len(_discoverability_issues(matched, _VAGUE)) == 1
+
+    def test_matching_ignores_case_and_does_not_match_inside_a_word(self, tmp_path: Path):
+        upper = _validate_with(_write_described_skill(tmp_path / "a", "Use for STUFF in logs"), tmp_path)
+        inside = _validate_with(_write_described_skill(tmp_path / "b", "Use for stuffing records into logs"), tmp_path)
+
+        assert len(_discoverability_issues(upper, _VAGUE)) == 1
+        assert _discoverability_issues(inside, _VAGUE) == []
+
+    def test_custom_points_message_and_suggestion_are_used(self, tmp_path: Path):
+        config = (
+            "discoverability:\n  vague_words:\n    points: 6\n    message: Too vague\n    suggestion: Name the task\n"
+        )
+
+        result = _validate_with(_write_described_skill(tmp_path, "Use for various log things"), tmp_path, config)
+
+        (issue,) = _discoverability_issues(result, "Too vague")
+        assert issue["message"] == "Too vague"
+        assert issue["suggestion"] == "Name the task"
+        assert issue["deduction"] == 6
+        assert issue["severity"] == "warning"
+
+    def test_zero_points_turns_the_rule_off_without_changing_other_rules(self, tmp_path: Path):
+        skill_dir = _write_described_skill(tmp_path, "Use for various log things")
+        default = _validate_with(skill_dir, tmp_path)
+
+        disabled = _validate_with(skill_dir, tmp_path, "discoverability:\n  vague_words:\n    points: 0\n")
+
+        assert _discoverability_issues(disabled, _VAGUE) == []
+        assert _other_discoverability_messages(disabled, _VAGUE) == _other_discoverability_messages(default, _VAGUE)
+        assert _discoverability_score(disabled) == _discoverability_score(default) + 15
+
+    def test_rule_is_not_checked_without_a_description(self, tmp_path: Path):
+        skill_dir = tmp_path / "bare"
+        skill_dir.mkdir()
+        (skill_dir / "SKILL.md").write_text("---\nname: bare\n---\n\n# Bare\n", encoding="utf-8")
+
+        result = _validate_with(skill_dir, tmp_path)
+
+        assert _discoverability_issues(result, _VAGUE) == []
+
+
 class TestDiscoverabilityDescriptionTooLongConfig:
     def test_packaged_rule_fires_only_above_200_characters(self, tmp_path: Path):
         at_maximum = _validate_with(_write_described_skill(tmp_path / "at", "Use for logs. " + "x" * 186), tmp_path)
