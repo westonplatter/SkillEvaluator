@@ -102,6 +102,23 @@ t1-13 and t1-14 already end with the value, so this decision doesn't affect them
 
 **Decision: A.** Follow the #611 and #944 precedent: the YAML holds fixed text and the code appends `: {value}`. Quality findings aren't in suppression baselines, so changing the ids costs little.
 
+t1-31 (`guide_min_lines`) follows #611 one step further, because its limit is configurable. The message ends with the count and the limit, and the suggestion ends with the target, so an agent acting on the finding knows the bar. The code appends both, and the YAML holds the fixed text:
+
+```yaml
+guide_min_lines:
+  points: 15
+  min_lines: 20
+  message: "Guide-only skill has very little content"
+  suggestion: "Guide skills have no code, so the instructions carry the content. Add detail"
+```
+
+Finding with the packaged value:
+
+- Message: `Guide-only skill has very little content: 8 lines, minimum 20`
+- Suggestion: `Guide skills have no code, so the instructions carry the content. Add detail: at least 20 non-empty lines`
+
+With a custom `min_lines: 10`, both texts say 10, so the `finding_id` differs from the packaged one. This is the same trade-off #611 accepted.
+
 ### D4 options: `## Purpose` duplicates `expected_headers` (t1-12)
 
 | Option                           | What it means                                                                                          | Principle                                      | Trade-off                                                                |
@@ -184,7 +201,7 @@ Columns:
 | t1-28 | Correctness     | refactor                                                       | `lib_module_missing`       | 15  | warning   | lib skill has no `__init__.py` module              | none                                                               | **D1: can't fire today**; kept (D1-C). The follow-up reworks the branching.                                                                                                                                               |
 | t1-29 | Correctness     | done/[#885](https://github.com/NVIDIA/SkillEvaluator/pull/885) | `lib_resource_docs`        | 5   | info      | lib skill has resource dirs but no resource terms  | `terms`; appends dirs                                              | Done upstream. D2 went to option B (a suggestion was written); D3 went to option A (appends the dirs)                                                                                                                     |
 | t1-30 | Correctness     | done/[#885](https://github.com/NVIDIA/SkillEvaluator/pull/885) | `resource_docs`            | 10  | warning   | resource skill has no resource terms               | `terms`                                                            | Done upstream                                                                                                                                                                                                             |
-| t1-31 | Correctness     | refactor                                                       | `guide_min_lines`          | 15  | warning   | guide skill < 20 non-empty lines                   | `min_lines: 20`; appends count                                     | D3: `finding_id` changes; frontmatter and fence lines count                                                                                                                                                               |
+| t1-31 | Correctness     | refactor                                                       | `guide_min_lines`          | 15  | warning   | guide skill < 20 non-empty lines                   | `min_lines: 20`; appends count and limit                           | D3, #611 style: `finding_id` changes; frontmatter and fence lines count; message and suggestion both show the limit                                                                                                       |
 | t1-32 | Correctness     | refactor                                                       | `spec_author`              | 5   | warning   | no `metadata.author`                               | none                                                               | D6: split out of the shared loop                                                                                                                                                                                          |
 | t1-33 | Correctness     | refactor                                                       | `spec_tags`                | 5   | warning   | no `metadata.tags`                                 | none                                                               | D6: split out of the shared loop                                                                                                                                                                                          |
 | t1-34 | Reliability     | done/[#169](https://github.com/NVIDIA/SkillEvaluator/pull/169) | `expected_headers[0]`      | 5   | info      | no `## Prerequisites`                              | alt: `## Requirements`                                             | —                                                                                                                                                                                                                         |
