@@ -21,7 +21,7 @@ What this changes for the remaining 20 rows:
 - **`origin/claude/quality-config-efficiency` is obsolete.** Its table refactor, and the Efficiency and Discoverability rules it carries, are replaced by the upstream versions. For R1, R3, R6, R7, R13 and R14, read its code for the rule logic only. Do not cherry-pick; it targets the old loader.
 - **Rules can carry a `headings` setting.** Upstream added `headings` to `action_verbs`, `examples`, `script_docs` and `purpose_heading`. That drops Global Constraint 3 (option C). See the note under the constraints.
 - **Matching is Unicode-aware.** Terms and headings are matched with Unicode word boundaries and canonical equivalence, and term lists include Russian and Chinese. New terms lists should follow the same `matching=` options as their neighbours.
-- **Decisions D1-D6:** D4 and D5 are settled by upstream. D2 and D3 are settled for R29 only. D6 is settled as option A (two rules). D1 is still open. See "Decision status".
+- **Decisions D1-D6:** D4 and D5 are settled by upstream. D3 is settled as option A (append `: {value}`, the #611 and #944 format). D2 is settled for R29 only. D6 is settled as option A (two rules). D1 is still open. See "Decision status".
 
 **Goal:** Move every remaining hard-coded Tier 1 dimension deduction (Efficiency, Discoverability, Correctness) into `src/skillevaluator/config/quality-default.yaml`. With no custom file, scores and findings must stay the same, except for the `finding_id` changes D3 allows.
 
@@ -88,7 +88,7 @@ R13 and R14 already end with the value, so this decision doesn't affect them.
 | B. Named placeholders           | e.g. `"XML tags in frontmatter field '{field}' …"`. The loader rejects unknown placeholders. | Backward compatibility; fail fast at load | `finding_id`s stay the same, but the config becomes a template language that needs validation, docs and tests |
 | C. Value in structured metadata | The message stays fixed text, and the value goes into finding metadata                       | Separate data from presentation           | Biggest change: reporters must render the metadata, and `finding_id` semantics change                         |
 
-Recommend A. Quality findings aren't in suppression baselines, so changing the ids costs little.
+**Decision: A.** Follow the #611 and #944 precedent: the YAML holds fixed text and the code appends `: {value}`. Quality findings aren't in suppression baselines, so changing the ids costs little.
 
 ### D4 options: `## Purpose` duplicates `expected_headers` (R12)
 
@@ -126,12 +126,12 @@ Recommend A, unless `has_examples` gets compared across repos or dashboards. In 
 |-----|-------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | D1  | Rules that can never fire (R22, R23, R28) | **Open.** All three are still in the code. Not moved, not deleted.                                                                                                   |
 | D2  | Rules with no suggestion (R23, R29)       | **Settled for R29**: upstream wrote a suggestion (option B). R23 is still open and goes away if D1-A is chosen.                                                      |
-| D3  | Computed value in mid-message             | **Settled for R29**: upstream appends the directory names (option A). Still open for R18, R19 and R31, which are hard-coded. R13 and R14 already end with the value. |
+| D3  | Computed value in mid-message             | **Settled**: option A, following #611 and #944. Upstream already did it for R29. R18, R19 and R31 are still hard-coded and will append `: {value}`.                  |
 | D4  | `## Purpose` and `expected_headers`       | **Settled, with a different outcome**: upstream kept it as its own rule (`purpose_heading`, with a `headings` list), option A. No conflict check was added.          |
 | D5  | `has_examples` and the markers            | **Settled**: option A. `has_examples` follows the configured markers and headings whatever `points` is.                                                              |
 | D6  | Author and tags loop (R32, R33)           | **Settled**: option A. Two separate rules, `spec_author` and `spec_tags`, each with its own `points`, `message` and `suggestion`.                                    |
 
-If you take every recommendation for the decisions that are still open (D1 and D3 for R18, R19 and R31), the `refactor` rows left are R18, R19, R31, R32 and R33. R22, R23 and R28 become deletions, and the plan no longer needs the `suggestion: null` loader change. D1-A changes behavior, so choosing it needs an exception to Global Constraint 7.
+If you take every recommendation for the decisions that are still open (D1), the `refactor` rows left are R18, R19, R31, R32 and R33. R22, R23 and R28 become deletions, and the plan no longer needs the `suggestion: null` loader change. D1-A changes behavior, so choosing it needs an exception to Global Constraint 7.
 
 ## Rule Inventory
 
