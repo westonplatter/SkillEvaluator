@@ -21,7 +21,7 @@ What this changes for the remaining 20 rows:
 - **`origin/claude/quality-config-efficiency` is obsolete.** Its table refactor, and the Efficiency and Discoverability rules it carries, are replaced by the upstream versions. For R1, R3, R6, R7, R13 and R14, read its code for the rule logic only. Do not cherry-pick; it targets the old loader.
 - **Rules can carry a `headings` setting.** Upstream added `headings` to `action_verbs`, `examples`, `script_docs` and `purpose_heading`. That drops Global Constraint 3 (option C). See the note under the constraints.
 - **Matching is Unicode-aware.** Terms and headings are matched with Unicode word boundaries and canonical equivalence, and term lists include Russian and Chinese. New terms lists should follow the same `matching=` options as their neighbours.
-- **Decisions D1-D6:** D4 and D5 are settled by upstream. D2 and D3 are settled for R29 only. D1 and D6 are still open. See "Decision status".
+- **Decisions D1-D6:** D4 and D5 are settled by upstream. D2 and D3 are settled for R29 only. D6 is settled as option A (two rules). D1 is still open. See "Decision status".
 
 **Goal:** Move every remaining hard-coded Tier 1 dimension deduction (Efficiency, Discoverability, Correctness) into `src/skillevaluator/config/quality-default.yaml`. With no custom file, scores and findings must stay the same, except for the `finding_id` changes D3 allows.
 
@@ -114,11 +114,11 @@ Recommend A, unless `has_examples` gets compared across repos or dashboards. In 
 
 | Option                      | What it means                                                                                                                                | Principle                              | Trade-off                                                                                                           |
 |-----------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------|---------------------------------------------------------------------------------------------------------------------|
-| A. Two fixed rules          | The default: `spec_author` and `spec_tags`                                                                                                   | Explicit over clever                   | Adding a recommended field later needs code                                                                         |
-| **B. One data-driven rule** | `spec_fields.fields: [{name: author, suggestion: …}, {name: tags, suggestion: …}]` plus a shared message with `: 'metadata.{name}'` appended | Open/closed: add a field without code  | A nested list needs a slightly larger validator. Like A, it keeps today's text, so the `finding_id`s stay the same. |
+| **A. Two fixed rules**      | The default: `spec_author` and `spec_tags`                                                                                                   | Explicit over clever                   | Adding a recommended field later needs code                                                                         |
+| B. One data-driven rule     | `spec_fields.fields: [{name: author, suggestion: …}, {name: tags, suggestion: …}]` plus a shared message with `: 'metadata.{name}'` appended | Open/closed: add a field without code  | A nested list needs a slightly larger validator. Like A, it keeps today's text, so the `finding_id`s stay the same. |
 | C. Points only              | Make only `points` configurable; the field list stays in code as a fact about SKILL_SPEC                                                     | Config for policy, code for spec facts | Doesn't follow Global Constraint 1 (move the detection data)                                                        |
 
-Recommend B.
+**Decision: A.** Two rules, `spec_author` and `spec_tags`. Each has its own `points`, `message` and `suggestion` in `quality-default.yaml`, so `points: 0` turns one off without the other. The messages and suggestions equal today's generated text, so the `finding_id`s stay the same. Adding a third recommended field later needs a code change.
 
 ## Decision status
 
@@ -129,9 +129,9 @@ Recommend B.
 | D3  | Computed value in mid-message             | **Settled for R29**: upstream appends the directory names (option A). Still open for R18, R19 and R31, which are hard-coded. R13 and R14 already end with the value. |
 | D4  | `## Purpose` and `expected_headers`       | **Settled, with a different outcome**: upstream kept it as its own rule (`purpose_heading`, with a `headings` list), option A. No conflict check was added.          |
 | D5  | `has_examples` and the markers            | **Settled**: option A. `has_examples` follows the configured markers and headings whatever `points` is.                                                              |
-| D6  | Author and tags loop (R32, R33)           | **Open.** Both are still hard-coded in the shared loop in `_check_spec_fields`.                                                                                      |
+| D6  | Author and tags loop (R32, R33)           | **Settled**: option A. Two separate rules, `spec_author` and `spec_tags`, each with its own `points`, `message` and `suggestion`.                                    |
 
-If you take every recommendation for the decisions that are still open (D1, D3 for R18, R19 and R31, and D6), the `refactor` rows left are R18, R19, R31, R32 and R33. R22, R23 and R28 become deletions, and the plan no longer needs the `suggestion: null` loader change. D1-A changes behavior, so choosing it needs an exception to Global Constraint 7.
+If you take every recommendation for the decisions that are still open (D1 and D3 for R18, R19 and R31), the `refactor` rows left are R18, R19, R31, R32 and R33. R22, R23 and R28 become deletions, and the plan no longer needs the `suggestion: null` loader change. D1-A changes behavior, so choosing it needs an exception to Global Constraint 7.
 
 ## Rule Inventory
 
