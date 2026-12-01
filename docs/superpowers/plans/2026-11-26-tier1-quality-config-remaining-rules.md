@@ -21,7 +21,7 @@ What this changes for the remaining 20 rows:
 - **`origin/claude/quality-config-efficiency` is obsolete.** Its table refactor, and the Efficiency and Discoverability rules it carries, are replaced by the upstream versions. For R1, R3, R6, R7, R13 and R14, read its code for the rule logic only. Do not cherry-pick; it targets the old loader.
 - **Rules can carry a `headings` setting.** Upstream added `headings` to `action_verbs`, `examples`, `script_docs` and `purpose_heading`. That drops Global Constraint 3 (option C). See the note under the constraints.
 - **Matching is Unicode-aware.** Terms and headings are matched with Unicode word boundaries and canonical equivalence, and term lists include Russian and Chinese. New terms lists should follow the same `matching=` options as their neighbours.
-- **Decisions D1-D6:** D4 and D5 are settled by upstream. D3 is settled as option A (append `: {value}`, the #611 and #944 format). D2 is settled for R29 only. D6 is settled as option A (two rules). D1 is still open. See "Decision status".
+- **Decisions D1-D6:** D4 and D5 are settled by upstream. D3 is settled as option A (append `: {value}`, the #611 and #944 format). D2 is settled as option B: every rule has a suggestion. D6 is settled as option A (two rules). D1 is still open. See "Decision status".
 
 **Goal:** Move every remaining hard-coded Tier 1 dimension deduction (Efficiency, Discoverability, Correctness) into `src/skillevaluator/config/quality-default.yaml`. With no custom file, scores and findings must stay the same, except for the `finding_id` changes D3 allows.
 
@@ -52,7 +52,7 @@ Follow the pattern set by #213, #336 and #611.
 | #   | Decision                                                                                           | Default                                                                                                                      | Rows               |
 |-----|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|--------------------|
 | D1  | Three rules can never fire, because skill-type detection already guarantees the condition is false | Move them as they are, add a YAML comment saying they can't fire, and record them for the follow-up list. Don't delete them. | R22, R23, R28      |
-| D2  | Two rules have no suggestion today                                                                 | Allow `suggestion: null` in rule sections; null means the finding gets no suggestion. Don't invent text.                     | R23, R29           |
+| D2  | Two rules have no suggestion today                                                                 | Write a suggestion for R23, as upstream did for R29. No `suggestion: null`; every rule has text.                             | R23, R29           |
 | D3  | Some messages have a computed value in the middle                                                  | Move the value to the end: `"{message}: {value}"`. Accept the new `finding_id`s and list them in the CHANGELOG.              | R18, R19, R29, R31 |
 | D4  | `## Purpose` duplicates the `expected_headers` mechanism                                           | Keep it as its own Discoverability rule with a `heading` setting.                                                            | R12                |
 | D5  | The examples markers also set the `has_examples` metric                                            | Set `has_examples` from the configured markers whatever `points` is.                                                         | R15                |
@@ -76,7 +76,16 @@ Recommend A.
 | **B. Write a suggestion for R29** | Add real suggestion text. R23 goes away under D1-A. | Uniform schema; make invalid states unrepresentable | R29's `finding_id` changes, but D3 already changes it, so the extra churn is close to nothing |
 | C. Nullable only where declared   | Only rules that opt in may use null                 | Least privilege                                     | More loader complexity than the problem is worth                                              |
 
-Recommend B. It removes the need for the `suggestion: null` loader change.
+**Decision: B.** Every rule has a suggestion, so the schema stays uniform and the loader needs no `suggestion: null` path. Upstream wrote one for R29. For R23 (`scripts_dir_empty`), the message stays as it is and the suggestion is:
+
+```yaml
+scripts_dir_empty:
+  points: 10
+  message: "scripts/ or tools/ exists but contains no .py, .sh, .mjs, .cjs or .js files"
+  suggestion: "Add at least one .py, .sh, .mjs, .cjs or .js script to the directory, or remove the directory if the skill needs no scripts"
+```
+
+R23's `finding_id` changes because the suggestion is part of the hash. The check can never fire (D1), so no real report changes. If D1-A deletes the rule, the text goes with it.
 
 ### D3 options: computed values in the middle of a message (R18, R19, R29, R31)
 
@@ -125,7 +134,7 @@ Recommend A, unless `has_examples` gets compared across repos or dashboards. In 
 | #   | Decision                                  | Status after the upstream changes                                                                                                                                    |
 |-----|-------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | D1  | Rules that can never fire (R22, R23, R28) | **Open.** All three are still in the code. Not moved, not deleted.                                                                                                   |
-| D2  | Rules with no suggestion (R23, R29)       | **Settled for R29**: upstream wrote a suggestion (option B). R23 is still open and goes away if D1-A is chosen.                                                      |
+| D2  | Rules with no suggestion (R23, R29)       | **Settled**: option B. R29 has upstream's text. R23 gets one (see the D2 section).                                                                                   |
 | D3  | Computed value in mid-message             | **Settled**: option A, following #611 and #944. Upstream already did it for R29. R18, R19 and R31 are still hard-coded and will append `: {value}`.                  |
 | D4  | `## Purpose` and `expected_headers`       | **Settled, with a different outcome**: upstream kept it as its own rule (`purpose_heading`, with a `headings` list), option A. No conflict check was added.          |
 | D5  | `has_examples` and the markers            | **Settled**: option A. `has_examples` follows the configured markers and headings whatever `points` is.                                                              |
@@ -174,7 +183,7 @@ Columns:
 | R20 | Correctness     | planned  | `name_xml`                 | 15  | **error** | XML tag in name                                    | none                                                               | Error-level: test that `points: 0` gives no HIGH finding                                                                                                                                                                  |
 | R21 | Correctness     | planned  | `description_xml`          | 15  | **error** | XML tag in description                             | none                                                               | Error-level: same test as R20                                                                                                                                                                                             |
 | R22 | Correctness     | refactor | `scripts_dir_missing`      | 25  | **error** | script skill has no scripts/tools dir              | none                                                               | **D1: can never fire**; candidate for deletion instead of moving                                                                                                                                                          |
-| R23 | Correctness     | refactor | `scripts_dir_empty`        | 10  | warning   | scripts dir has no executables                     | none                                                               | **D1: can never fire**; D2: no suggestion today                                                                                                                                                                           |
+| R23 | Correctness     | refactor | `scripts_dir_empty`        | 10  | warning   | scripts dir has no executables                     | none                                                               | **D1: can never fire**; D2: suggestion written (see the D2 section)                                                                                                                                                       |
 | R24 | Correctness     | done     | `script_docs`              | 10  | warning   | no scripts table                                   | `markers`, `headings`                                              | Done upstream under this key (the plan called it `scripts_table`)                                                                                                                                                         |
 | R25 | Correctness     | planned  | `run_script`               | 10  | warning   | no `run_script` mention                            | `markers: ["run_script"]`                                          | Node-only exemption stays in code. Still a literal `10` upstream, even though its neighbour R24 moved                                                                                                                     |
 | R26 | Correctness     | planned  | `lib_pyproject`            | 10  | warning   | lib skill has no pyproject.toml                    | none                                                               | —                                                                                                                                                                                                                         |
